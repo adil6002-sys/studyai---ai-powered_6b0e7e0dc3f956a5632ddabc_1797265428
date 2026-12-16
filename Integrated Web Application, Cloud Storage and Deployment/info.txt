@@ -1,82 +1,120 @@
 Documentation folder created using API
-# Module 4: Adaptive Study Scheduling and Performance Analytics
+# Module 5: Integrated Web Application, Cloud Storage and Deployment
 
 ## What this module does
 
-This module helps students decide what to study next and review how they
-are progressing. It combines an AI-generated seven-day study schedule
-with a dashboard that presents uploaded materials, quiz activity,
-average scores and topics where the student needs more practice.
+This module brings the StudyAI features together as one web application.
+The upload, summary, flashcard, quiz, schedule and dashboard pages are
+not separate programs. They are connected through a React frontend, a
+Flask backend, shared API functions, Firebase services and the Groq AI
+service.
 
-The module uses the student's saved study material and quiz results, so
-the schedule and analytics are connected to the work already completed
-in StudyAI.
+The aim of this part of the project is to make the separate features
+work together and to keep each student's materials and learning activity
+associated with their own account.
 
-## Creating a seven-day study plan
+## Frontend and backend connection
 
-On the Schedule page, the student chooses a saved material. The request
-can also include weak topics identified from quiz performance and an
-optional examination date. The frontend sends this information to
-`POST /api/get-schedule`.
+The frontend is developed using React and Vite. `App.jsx` defines the
+application routes and connects the pages to the main layout. The layout
+and sidebar provide navigation between the study features, while the
+profile and authentication pages handle the student's account
+experience.
 
-The Flask backend checks that the material exists and belongs to the
-signed-in student. It then calls `generate_study_schedule` in
-`groq_service.py`, passing the material content, weak topics and exam
-date. The AI service prepares a seven-day plan and returns it to the
-backend. The schedule is saved with the student's ID and the related
-material ID, then returned to the frontend for display.
+The shared API client in `frontend/src/utils/api.js` sends requests to
+the Flask backend. It reads the configured API base URL and attaches the
+current Firebase user's ID token to requests when a user is signed in.
+This avoids repeating API and authentication setup separately on every
+page.
 
-Using weak topics as input helps the generated plan give attention to
-areas where the student has struggled. The exam date can also be
-supplied to give the AI additional planning context.
+The Flask application in `backend/app.py` exposes the REST endpoints
+used by the frontend. It handles incoming requests, checks
+authentication, calls the relevant AI or storage function and returns
+JSON responses to the React pages.
 
-## Tracking progress on the dashboard
+## Authentication and student-specific data
 
-The Dashboard page requests data from `GET /api/get-progress`. The
-backend gathers the current user's uploaded materials and quiz results.
-It calculates the number of materials uploaded, quizzes attempted and
-average quiz score.
+Firebase Authentication is used by the frontend for student sign-in. The
+backend verifies the Firebase ID token through Firebase Admin and
+obtains the authenticated user ID. Protected API routes use this user ID
+when reading or saving information.
 
-It also reviews each answer in the saved quiz results. For every topic,
-it counts correct and incorrect answers and calculates the accuracy
-percentage. Topics are sorted from lower accuracy to higher accuracy so
-that weaker areas are easier to notice.
+The backend also checks ownership when a saved material or quiz is
+requested. This helps prevent one signed-in user from accessing another
+user's study records through the API.
 
-The response includes material details, quiz history, weak topics and
-topic-wise progress. The frontend uses this information to display
-progress statistics, charts and performance indicators.
+## Storage and fallback
+
+The storage functions are kept in `firebase_service.py`. When Firebase
+Firestore is available, the service saves and retrieves records there.
+The same service includes a local JSON database fallback for local
+development or when Firebase initialization is unavailable.
+
+Study materials, summaries, flashcards, quizzes, quiz results and
+schedules are saved through this shared service. The feature modules
+therefore use one consistent storage layer rather than implementing
+their own database connection.
+
+## AI service integration
+
+The AI-related functions are grouped in `groq_service.py`. The Flask
+routes call this service for summary generation, flashcards, quiz
+questions and study schedules. The working source configures the Groq
+API with the `openai/gpt-oss-120b` model. The API key is read from the
+environment rather than being written directly into the source code.
+
+## Deployment and configuration
+
+The frontend uses Vite for development and production builds. Its API
+base URL can be configured through the `VITE_API_URL` environment
+variable. The backend dependencies are listed in
+`backend/requirements.txt`, and the Flask application can be served in
+deployment using the configured production server.
+
+Firebase credentials and API keys are private configuration values. They
+should be supplied through environment variables or the hosting
+provider's secret-management facility, not committed to the public
+repository. The project includes deployment configuration for the
+frontend and uses environment-based configuration for the backend.
 
 ## Main files and technologies
 
--   `Schedule.jsx` -- lets the student request and view the study
-    schedule.
--   `Dashboard.jsx` -- displays study activity and performance
-    information.
--   `app.py` -- creates schedules and calculates progress data.
--   `groq_service.py` -- generates the AI study schedule.
--   `firebase_service.py` -- stores schedules and retrieves materials
-    and quiz results.
--   React, Flask, Groq API and Chart.js.
+-   `frontend/src/App.jsx` -- application routing and protected/public
+    page routes.
+-   `frontend/src/main.jsx` -- React application entry point.
+-   `frontend/src/components/` -- shared layout, sidebar and profile
+    menu.
+-   `frontend/src/context/AppContext.jsx` -- shared application state
+    and user-related data.
+-   `frontend/src/firebase.js` -- frontend Firebase setup.
+-   `frontend/src/utils/api.js` -- shared HTTP client and authentication
+    token handling.
+-   `backend/app.py` -- Flask application and REST API endpoints.
+-   `backend/firebase_service.py` -- Firestore and local JSON storage
+    functions.
+-   `backend/groq_service.py` -- Groq AI integration.
+-   `frontend/package.json` and `backend/requirements.txt` -- project
+    dependencies.
 
-## APIs used
+## How the modules work together
 
--   `POST /api/get-schedule` -- generates and saves a seven-day study
-    schedule.
--   `GET /api/get-progress` -- returns the student's materials, quiz
-    history, average score, weak topics and topic-wise accuracy.
-
-## How it fits into StudyAI
-
-The schedule uses material from Module 1 and can use weak topics
-produced by Module 3. The dashboard brings together information from the
-upload and quiz workflows, giving the student one place to review
-learning activity. In this way, the module helps turn quiz results into
-a more focused study plan.
+1.  The student signs in through the React application.
+2.  The student uploads study material through Module 1.
+3.  Module 2 uses the saved material to generate summaries and
+    flashcards.
+4.  Module 3 generates quizzes and stores the student's assessment
+    results.
+5.  Module 4 uses materials and quiz performance to create a study
+    schedule and show analytics.
+6.  This integration module connects the pages, APIs, authentication, AI
+    service and storage so the workflow operates as one platform.
 
 ## In my implementation
 
-I connected scheduling and analytics instead of treating them as
-unrelated screens. A student can use the schedule to organise revision
-and use the dashboard to understand how their quiz performance is
-changing. The progress calculations are performed by the backend, while
-React presents the returned information in a readable dashboard.
+I focused on keeping common functionality in shared files. React pages
+are responsible for the user interface, the API client handles
+communication with Flask, the Flask routes coordinate each request, and
+the Firebase and Groq service files handle storage and AI tasks. This
+structure keeps the application organised and allows the five feature
+areas to work together without duplicating the main integration code.
+
