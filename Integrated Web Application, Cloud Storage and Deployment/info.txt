@@ -1,1 +1,82 @@
 Documentation folder created using API
+# Module 4: Adaptive Study Scheduling and Performance Analytics
+
+## What this module does
+
+This module helps students decide what to study next and review how they
+are progressing. It combines an AI-generated seven-day study schedule
+with a dashboard that presents uploaded materials, quiz activity,
+average scores and topics where the student needs more practice.
+
+The module uses the student's saved study material and quiz results, so
+the schedule and analytics are connected to the work already completed
+in StudyAI.
+
+## Creating a seven-day study plan
+
+On the Schedule page, the student chooses a saved material. The request
+can also include weak topics identified from quiz performance and an
+optional examination date. The frontend sends this information to
+`POST /api/get-schedule`.
+
+The Flask backend checks that the material exists and belongs to the
+signed-in student. It then calls `generate_study_schedule` in
+`groq_service.py`, passing the material content, weak topics and exam
+date. The AI service prepares a seven-day plan and returns it to the
+backend. The schedule is saved with the student's ID and the related
+material ID, then returned to the frontend for display.
+
+Using weak topics as input helps the generated plan give attention to
+areas where the student has struggled. The exam date can also be
+supplied to give the AI additional planning context.
+
+## Tracking progress on the dashboard
+
+The Dashboard page requests data from `GET /api/get-progress`. The
+backend gathers the current user's uploaded materials and quiz results.
+It calculates the number of materials uploaded, quizzes attempted and
+average quiz score.
+
+It also reviews each answer in the saved quiz results. For every topic,
+it counts correct and incorrect answers and calculates the accuracy
+percentage. Topics are sorted from lower accuracy to higher accuracy so
+that weaker areas are easier to notice.
+
+The response includes material details, quiz history, weak topics and
+topic-wise progress. The frontend uses this information to display
+progress statistics, charts and performance indicators.
+
+## Main files and technologies
+
+-   `Schedule.jsx` -- lets the student request and view the study
+    schedule.
+-   `Dashboard.jsx` -- displays study activity and performance
+    information.
+-   `app.py` -- creates schedules and calculates progress data.
+-   `groq_service.py` -- generates the AI study schedule.
+-   `firebase_service.py` -- stores schedules and retrieves materials
+    and quiz results.
+-   React, Flask, Groq API and Chart.js.
+
+## APIs used
+
+-   `POST /api/get-schedule` -- generates and saves a seven-day study
+    schedule.
+-   `GET /api/get-progress` -- returns the student's materials, quiz
+    history, average score, weak topics and topic-wise accuracy.
+
+## How it fits into StudyAI
+
+The schedule uses material from Module 1 and can use weak topics
+produced by Module 3. The dashboard brings together information from the
+upload and quiz workflows, giving the student one place to review
+learning activity. In this way, the module helps turn quiz results into
+a more focused study plan.
+
+## In my implementation
+
+I connected scheduling and analytics instead of treating them as
+unrelated screens. A student can use the schedule to organise revision
+and use the dashboard to understand how their quiz performance is
+changing. The progress calculations are performed by the backend, while
+React presents the returned information in a readable dashboard.
