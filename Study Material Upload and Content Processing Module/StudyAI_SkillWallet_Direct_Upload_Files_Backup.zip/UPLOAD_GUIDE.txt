@@ -1,0 +1,12 @@
+STUDYAI — SKILLWALLET DIRECT SOURCE FILE UPLOADS
+
+Do not upload the ZIP files if SkillWallet requires individual code files.
+Open the corresponding Module_* directory and select the files inside it.
+If the file picker allows multi-select, use Ctrl+A to select all files in that module directory.
+If it accepts only one file at a time, upload each file separately.
+
+The files retain their original extensions: .jsx, .js, .py, .txt, .json, .html and .css.
+README.txt explains the contents of each upload set.
+
+Important: Modules 1–4 include their feature-specific React page(s), the shared Flask backend and shared frontend API/authentication dependencies needed to inspect those features. Module 5 contains the integrated application and all shared infrastructure.
+Credentials (.env and Firebase service-account keys) are intentionally excluded.
