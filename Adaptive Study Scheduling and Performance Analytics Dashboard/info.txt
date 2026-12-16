@@ -1,94 +1,83 @@
 Documentation folder created using API
-# Module 3: AI Quiz Generation and Automated Assessment
+# Module 4: Adaptive Study Scheduling and Performance Analytics
 
 ## What this module does
 
-This module gives students a way to check how well they understand their
-uploaded study material. StudyAI generates questions from the selected
-material, lets the student answer them, and then evaluates the answers
-to show a score and topics that need more attention.
+This module helps students decide what to study next and review how they
+are progressing. It combines an AI-generated seven-day study schedule
+with a dashboard that presents uploaded materials, quiz activity,
+average scores and topics where the student needs more practice.
 
-The quiz page is built in React, while question generation and answer
-evaluation are handled by the Flask backend and the AI service.
+The module uses the student's saved study material and quiz results, so
+the schedule and analytics are connected to the work already completed
+in StudyAI.
 
-## Creating a quiz
+## Creating a seven-day study plan
 
-The student selects a saved study material, chooses a question format
-and specifies how many questions are required. The frontend sends these
-choices to `POST /api/generate-quiz`.
+On the Schedule page, the student chooses a saved material. The request
+can also include weak topics identified from quiz performance and an
+optional examination date. The frontend sends this information to
+`POST /api/get-schedule`.
 
-The backend supports three quiz formats:
+The Flask backend checks that the material exists and belongs to the
+signed-in student. It then calls `generate_study_schedule` in
+`groq_service.py`, passing the material content, weak topics and exam
+date. The AI service prepares a seven-day plan and returns it to the
+backend. The schedule is saved with the student's ID and the related
+material ID, then returned to the frontend for display.
 
--   **MCQ** -- multiple-choice questions.
--   **True/False** -- questions answered as true or false.
--   **Short Answer** -- questions that require a written response.
+Using weak topics as input helps the generated plan give attention to
+areas where the student has struggled. The exam date can also be
+supplied to give the AI additional planning context.
 
-The backend checks that the requested format is supported and that the
-question count is between 1 and 30. It also verifies that the selected
-material belongs to the signed-in user. The question-generation function
-in `groq_service.py` then creates questions from the extracted study
-content. The quiz questions are saved with a unique quiz ID, the
-material ID, the quiz type and the user's ID.
+## Tracking progress on the dashboard
 
-## Submitting and evaluating answers
+The Dashboard page requests data from `GET /api/get-progress`. The
+backend gathers the current user's uploaded materials and quiz results.
+It calculates the number of materials uploaded, quizzes attempted and
+average quiz score.
 
-After attempting the quiz, the student submits their answers to
-`POST /api/submit-quiz`. The backend retrieves the saved quiz and
-compares each submitted answer with the correct answer stored for that
-question.
+It also reviews each answer in the saved quiz results. For every topic,
+it counts correct and incorrect answers and calculates the accuracy
+percentage. Topics are sorted from lower accuracy to higher accuracy so
+that weaker areas are easier to notice.
 
-For every question, the result includes the question text, topic,
-student's answer, correct answer, whether the answer was correct and the
-explanation supplied with the question. The backend counts the correct
-answers and calculates the percentage score using:
-
-`score = (correct answers / total questions) × 100`
-
-Questions answered incorrectly contribute their topic to the weak-topic
-list. The backend removes duplicate topic names and saves the result in
-the quiz-results collection.
-
-## What the student receives
-
-After submission, the application can show the student's score, number
-of correct answers, total questions, correct answers, explanations and
-weak topics. This makes the result more useful than a score alone: the
-student can see which areas should be revised.
-
-The saved quiz result is also used by the progress endpoint. Module 4
-reads this information to show quiz history, average performance and
-topic-wise accuracy on the dashboard.
+The response includes material details, quiz history, weak topics and
+topic-wise progress. The frontend uses this information to display
+progress statistics, charts and performance indicators.
 
 ## Main files and technologies
 
--   `Quiz.jsx` -- quiz setup, question display, answer selection and
-    result presentation.
--   `app.py` -- quiz generation and submission API routes, validation
-    and score calculation.
--   `groq_service.py` -- AI question-generation logic and question
-    structure.
--   `firebase_service.py` -- saves quizzes and quiz results.
--   React, Flask, Groq API and Firebase/local JSON storage.
+-   `Schedule.jsx` -- lets the student request and view the study
+    schedule.
+-   `Dashboard.jsx` -- displays study activity and performance
+    information.
+-   `app.py` -- creates schedules and calculates progress data.
+-   `groq_service.py` -- generates the AI study schedule.
+-   `firebase_service.py` -- stores schedules and retrieves materials
+    and quiz results.
+-   React, Flask, Groq API and Chart.js.
 
 ## APIs used
 
--   `POST /api/generate-quiz` -- creates a quiz from a saved material.
--   `POST /api/submit-quiz` -- evaluates submitted answers and saves the
-    result.
--   `GET /api/get-progress` -- provides quiz history and performance
-    information used elsewhere in the application.
+-   `POST /api/get-schedule` -- generates and saves a seven-day study
+    schedule.
+-   `GET /api/get-progress` -- returns the student's materials, quiz
+    history, average score, weak topics and topic-wise accuracy.
 
 ## How it fits into StudyAI
 
-The quiz module uses the material uploaded in Module 1 and the AI
-service structure shared with Module 2. Its saved results are especially
-important to Module 4, because weak topics and quiz scores help the
-platform present a clearer picture of the student's progress.
+The schedule uses material from Module 1 and can use weak topics
+produced by Module 3. The dashboard brings together information from the
+upload and quiz workflows, giving the student one place to review
+learning activity. In this way, the module helps turn quiz results into
+a more focused study plan.
 
 ## In my implementation
 
-I made the quiz process a complete cycle: generate questions, let the
-student attempt them, evaluate the answers, calculate a percentage and
-identify topics with incorrect answers. Keeping the results in the
-database means that performance can be reviewed later and used by the
-dashboard rather than disappearing when the quiz page is closed.
+I connected scheduling and analytics instead of treating them as
+unrelated screens. A student can use the schedule to organise revision
+and use the dashboard to understand how their quiz performance is
+changing. The progress calculations are performed by the backend, while
+React presents the returned information in a readable dashboard.
+
