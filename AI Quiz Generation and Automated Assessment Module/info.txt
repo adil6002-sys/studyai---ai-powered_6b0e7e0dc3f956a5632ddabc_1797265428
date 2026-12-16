@@ -1,81 +1,95 @@
 Documentation folder created using API
-# Module 1: Study Material Upload and Content Processing
+# Module 3: AI Quiz Generation and Automated Assessment
 
 ## What this module does
 
-The first module is where a student starts using StudyAI. Before the
-platform can prepare summaries, flashcards or quizzes, it needs the
-student's study material. I developed this part so that a student can
-provide notes in a file or paste the text directly into the application.
+This module gives students a way to check how well they understand their
+uploaded study material. StudyAI generates questions from the selected
+material, lets the student answer them, and then evaluates the answers
+to show a score and topics that need more attention.
 
-The upload page is connected to the Flask backend through the shared API
-client. A student enters the subject, chooses a PDF, DOCX or TXT file,
-or supplies pasted text, and submits it for processing.
+The quiz page is built in React, while question generation and answer
+evaluation are handled by the Flask backend and the AI service.
 
-## How the upload works
+## Creating a quiz
 
-When the student submits the form, the frontend sends the subject and
-the selected file or text to the `/api/upload-material` endpoint. The
-backend checks the uploaded file extension and extracts its text using
-the appropriate Python library:
+The student selects a saved study material, chooses a question format
+and specifies how many questions are required. The frontend sends these
+choices to `POST /api/generate-quiz`.
 
--   **PDF:** PyPDF2 reads the pages and joins the extracted text.
--   **DOCX:** `python-docx` reads the paragraphs and combines their
-    text.
--   **TXT:** the file is decoded as UTF-8, with invalid characters
-    ignored.
+The backend supports three quiz formats:
 
-If no file is selected, the backend uses the text supplied in the form.
-This means students can work with copied notes as well as documents.
+-   **MCQ** -- multiple-choice questions.
+-   **True/False** -- questions answered as true or false.
+-   **Short Answer** -- questions that require a written response.
 
-## Validation and saving
+The backend checks that the requested format is supported and that the
+question count is between 1 and 30. It also verifies that the selected
+material belongs to the signed-in user. The question-generation function
+in `groq_service.py` then creates questions from the extracted study
+content. The quiz questions are saved with a unique quiz ID, the
+material ID, the quiz type and the user's ID.
 
-I added checks so that the backend does not save empty or unsuitable
-material. A subject is required, only PDF, DOCX and TXT files are
-accepted, and the extracted or pasted content must contain at least 10
-characters.
+## Submitting and evaluating answers
 
-After validation, the backend creates a unique material ID using
-Python's UUID library. It stores the student's user ID, subject,
-original filename, extracted content, word count and a short preview.
-The preview is limited to the first 500 characters so the application
-can show a quick indication of what was uploaded.
+After attempting the quiz, the student submits their answers to
+`POST /api/submit-quiz`. The backend retrieves the saved quiz and
+compares each submitted answer with the correct answer stored for that
+question.
 
-The data is saved through the common Firebase service. That service uses
-Firebase Firestore when it is available and has a local JSON storage
-fallback for development.
+For every question, the result includes the question text, topic,
+student's answer, correct answer, whether the answer was correct and the
+explanation supplied with the question. The backend counts the correct
+answers and calculates the percentage score using:
+
+`score = (correct answers / total questions) × 100`
+
+Questions answered incorrectly contribute their topic to the weak-topic
+list. The backend removes duplicate topic names and saves the result in
+the quiz-results collection.
+
+## What the student receives
+
+After submission, the application can show the student's score, number
+of correct answers, total questions, correct answers, explanations and
+weak topics. This makes the result more useful than a score alone: the
+student can see which areas should be revised.
+
+The saved quiz result is also used by the progress endpoint. Module 4
+reads this information to show quiz history, average performance and
+topic-wise accuracy on the dashboard.
 
 ## Main files and technologies
 
--   `Upload.jsx` -- the React page used to enter a subject and upload a
-    file or text.
--   `app.py` -- contains the upload API route and text-extraction logic.
--   `firebase_service.py` -- saves and retrieves material records.
--   `api.js` and `AppContext.jsx` -- connect the page to the backend and
-    shared application state.
--   Python, Flask, PyPDF2, python-docx, Firebase Admin SDK and React.
+-   `Quiz.jsx` -- quiz setup, question display, answer selection and
+    result presentation.
+-   `app.py` -- quiz generation and submission API routes, validation
+    and score calculation.
+-   `groq_service.py` -- AI question-generation logic and question
+    structure.
+-   `firebase_service.py` -- saves quizzes and quiz results.
+-   React, Flask, Groq API and Firebase/local JSON storage.
 
-## API used
+## APIs used
 
-`POST /api/upload-material`
-
-The route accepts multipart form data containing the subject and either
-a file or pasted text. It returns the material ID, filename, word count
-and preview when the upload succeeds. Unsupported file types and invalid
-or too-short content receive an error response.
+-   `POST /api/generate-quiz` -- creates a quiz from a saved material.
+-   `POST /api/submit-quiz` -- evaluates submitted answers and saves the
+    result.
+-   `GET /api/get-progress` -- provides quiz history and performance
+    information used elsewhere in the application.
 
 ## How it fits into StudyAI
 
-The material saved by this module becomes the input for the other
-learning features. The summary, flashcard, quiz and study-schedule
-endpoints all use the saved material ID to retrieve the student's
-content. For that reason, this module is the starting point for the main
-StudyAI workflow.
+The quiz module uses the material uploaded in Module 1 and the AI
+service structure shared with Module 2. Its saved results are especially
+important to Module 4, because weak topics and quiz scores help the
+platform present a clearer picture of the student's progress.
 
 ## In my implementation
 
-I kept the upload process simple from the student's point of view:
-provide a subject, choose a supported file or paste notes, and submit.
-The backend handles extraction, validation, identification and storage
-so that later modules can work with the same saved material instead of
-asking the student to upload it again.
+I made the quiz process a complete cycle: generate questions, let the
+student attempt them, evaluate the answers, calculate a percentage and
+identify topics with incorrect answers. Keeping the results in the
+database means that performance can be reviewed later and used by the
+dashboard rather than disappearing when the quiz page is closed.
+
