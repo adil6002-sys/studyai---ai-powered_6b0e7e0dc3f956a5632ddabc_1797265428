@@ -1,1 +1,93 @@
 Documentation folder created using API
+# Module 2: AI-Powered Summary and Flashcard Generation
+
+## What this module does
+
+This module helps students turn their uploaded study material into
+revision content. Instead of reading a long document every time, a
+student can ask StudyAI to prepare a structured summary and a set of
+flashcards from the material already saved in the platform.
+
+The React application has separate pages for summaries and flashcards.
+Both use the material ID created during the upload process, so the
+generated content is based on the student's selected material.
+
+## Generating a summary
+
+When a student requests a summary, the frontend sends the selected
+material ID to `POST /api/generate-summary`. The Flask backend checks
+that the material exists and belongs to the signed-in user. It then
+passes the extracted material text to the `generate_summary` function in
+`groq_service.py`.
+
+The AI service prepares a prompt asking for useful revision notes. The
+generated result is returned to the frontend and saved in the summaries
+collection with the user ID and material ID. The page can then display
+the summary for study and revision.
+
+## Generating flashcards
+
+The flashcard page sends the material ID and the requested card count to
+`POST /api/generate-flashcards`. The backend validates the count,
+allowing a value from 1 to 50, and confirms that the material belongs to
+the current user.
+
+The `generate_flashcards` function sends the material to the
+Groq-powered AI service and requests question-and-answer cards. The
+generated flashcards are saved as a flashcard set, linked to the
+original material and user. The page displays the cards so that the
+student can use them for active recall.
+
+Saved flashcard sets can also be retrieved through
+`GET /api/get-flashcards`. This allows the application to load a
+student's previously generated sets instead of generating them again
+every time.
+
+## AI service used
+
+The AI functions are kept in `groq_service.py`, rather than placing
+prompt and model logic directly inside the Flask route handlers. In the
+submitted working source, the configured Groq model is
+**`openai/gpt-oss-120b`**. The service uses a temperature of 0.5 and a
+maximum response length of 4,000 tokens for its AI request.
+
+The model name is worth noting because an earlier task description
+referred to Llama 3.3 70B Versatile. The working project configuration
+uses GPT-OSS-120B, so this documentation describes the implementation
+that is actually in the code.
+
+## Main files and technologies
+
+-   `Summary.jsx` -- requests and displays the AI-generated summary.
+-   `Flashcards.jsx` -- requests, displays and loads flashcard sets.
+-   `app.py` -- contains the summary and flashcard API routes.
+-   `groq_service.py` -- contains the prompts and AI generation
+    functions.
+-   `firebase_service.py` -- saves and retrieves generated records.
+-   React, Flask, Groq API and Firebase/local JSON storage.
+
+## APIs used
+
+-   `POST /api/generate-summary` -- generates and saves a summary for a
+    material ID.
+-   `POST /api/generate-flashcards` -- generates and saves a requested
+    number of flashcards.
+-   `GET /api/get-flashcards` -- returns the signed-in student's saved
+    flashcard sets.
+
+## How it fits into StudyAI
+
+This module depends on Module 1 because it uses the material saved
+during upload. Its summaries and flashcards also become part of the
+student's overall learning activity. The same uploaded material can be
+used again by the quiz and scheduling modules, keeping the workflow
+connected.
+
+## In my implementation
+
+I separated the user interface from the AI service logic. The React
+pages handle the student's requests and show the results, Flask checks
+the request and saves the output, and `groq_service.py` handles the
+actual AI generation. This makes the feature easier to maintain and
+keeps the generated content associated with the correct student and
+study material.
